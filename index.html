@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study Timer — Pomodoro for Students</title>
+<style>
+  :root{
+    --bg:#f4f6fb;
+    --card:#ffffff;
+    --ink:#1e2433;
+    --muted:#6b7280;
+    --accent:#4f46e5;
+    --accent-soft:#eef2ff;
+    --break:#059669;
+    --break-soft:#ecfdf5;
+    --danger:#dc2626;
+    --border:#e5e7eb;
+    --bar:#6366f1;
+    --shadow:0 8px 24px rgba(30,36,51,.08);
+    --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.5;
+    padding:20px 14px 48px;
+  }
+  .wrap{max-width:860px;margin:0 auto}
+  header{text-align:center;margin-bottom:20px}
+  header h1{font-size:2rem;letter-spacing:-.5px}
+  header h1 .logo{color:var(--accent)}
+  header p{color:var(--muted);font-size:.95rem}
+  .grid{display:grid;grid-template-columns:1fr;gap:16px}
+  @media(min-width:760px){
+    .grid{grid-template-columns:1.15fr .85fr}
+    .span2{grid-column:span 2}
+  }
+  .card{
+    background:var(--card);border:1px solid var(--border);
+    border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;
+  }
+  .card h2{font-size:1.05rem;margin-bottom:12px}
+  .card h2 small{color:var(--muted);font-weight:400;font-size:.82rem}
+
+  /* Timer */
+  .mode-tabs{display:flex;gap:8px;justify-content:center;margin-bottom:16px}
+  .mode-tabs button{
+    border:1px solid var(--border);background:#fff;color:var(--muted);
+    padding:8px 18px;border-radius:999px;font-size:.9rem;font-weight:600;cursor:pointer;
+  }
+  .mode-tabs button.active-focus{background:var(--accent);border-color:var(--accent);color:#fff}
+  .mode-tabs button.active-break{background:var(--break);border-color:var(--break);color:#fff}
+  .ring-wrap{display:flex;justify-content:center;margin:6px 0 4px}
+  .ring-box{position:relative;width:250px;height:250px}
+  .ring-box svg{transform:rotate(-90deg)}
+  .ring-bg{fill:none;stroke:var(--border);stroke-width:12}
+  .ring-fg{fill:none;stroke:var(--accent);stroke-width:12;stroke-linecap:round;transition:stroke-dashoffset .4s linear, stroke .3s}
+  .ring-fg.break-mode{stroke:var(--break)}
+  .time-text{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;pointer-events:none;
+  }
+  .time-text .clock{font-size:3.4rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:1px}
+  .time-text .mode-label{color:var(--muted);font-size:.9rem;text-transform:uppercase;letter-spacing:2px}
+  .notice{
+    min-height:26px;text-align:center;font-weight:600;color:var(--accent);
+    margin:8px 0 4px;font-size:.95rem;
+  }
+  .notice.break-note{color:var(--break)}
+  .subject-row{display:flex;gap:8px;justify-content:center;margin:10px 0 16px;flex-wrap:wrap}
+  .subject-row label{align-self:center;color:var(--muted);font-size:.9rem}
+  .subject-row input{
+    padding:9px 12px;border:1px solid var(--border);border-radius:10px;
+    font-size:.95rem;width:220px;background:#fff;color:var(--ink);
+  }
+  .controls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .btn{
+    border:none;border-radius:10px;padding:12px 26px;font-size:1rem;font-weight:600;
+    cursor:pointer;transition:transform .05s, opacity .2s;
+  }
+  .btn:active{transform:scale(.97)}
+  .btn-primary{background:var(--accent);color:#fff;min-width:130px}
+  .btn-primary.break-btn{background:var(--break)}
+  .btn-ghost{background:#fff;border:1px solid var(--border);color:var(--ink)}
+  .btn-danger{background:#fff;border:1px solid #fecaca;color:var(--danger)}
+  .btn-small{padding:8px 14px;font-size:.85rem}
+
+  /* Stats */
+  .stats{display:flex;gap:12px}
+  .stat{
+    flex:1;background:var(--accent-soft);border-radius:12px;padding:14px;text-align:center;
+  }
+  .stat.green{background:var(--break-soft)}
+  .stat .num{font-size:1.7rem;font-weight:700}
+  .stat .lbl{color:var(--muted);font-size:.82rem}
+
+  /* Chart */
+  .chart{display:flex;align-items:flex-end;gap:8px;height:150px;padding-top:8px}
+  .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+  .bar{
+    width:70%;max-width:44px;background:var(--bar);border-radius:6px 6px 0 0;
+    min-height:3px;transition:height .4s;
+  }
+  .bar.today{background:var(--accent)}
+  .bar-val{font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums}
+  .bar-day{font-size:.78rem;color:var(--muted);font-weight:600}
+
+  /* Lists */
+  ul.clean{list-style:none}
+  ul.clean li{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:9px 4px;border-bottom:1px solid var(--border);font-size:.93rem;
+  }
+  ul.clean li:last-child{border-bottom:none}
+  .mins{font-weight:700;font-variant-numeric:tabular-nums}
+  .sub-name{font-weight:600}
+  .hist-meta{color:var(--muted);font-size:.82rem}
+  .empty{
+    text-align:center;color:var(--muted);padding:18px 8px;font-size:.92rem;
+  }
+  .empty .big{font-size:1.6rem;display:block;margin-bottom:4px}
+
+  /* Settings */
+  .settings-grid{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:.85rem;color:var(--muted);font-weight:600}
+  .field input{
+    width:110px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;font-size:.95rem;
+  }
+  .settings-note{color:var(--muted);font-size:.82rem;margin-top:10px}
+  .row-between{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  footer{text-align:center;color:var(--muted);font-size:.83rem;margin-top:22px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="logo">⏱️</span> Study Timer</h1>
+    <p>A simple Pomodoro timer to help you focus, one session at a time.</p>
+  </header>
+
+  <div class="grid">
+    <!-- TIMER -->
+    <section class="card">
+      <div class="mode-tabs">
+        <button id="tabFocus" class="active-focus" type="button">🎯 Focus</button>
+        <button id="tabBreak" type="button">☕ Break</button>
+      </div>
+
+      <div class="ring-wrap">
+        <div class="ring-box">
+          <svg width="250" height="250" viewBox="0 0 250 250">
+            <circle class="ring-bg" cx="125" cy="125" r="112"></circle>
+            <circle class="ring-fg" id="ringFg" cx="125" cy="125" r="112"></circle>
+          </svg>
+          <div class="time-text">
+            <div class="clock" id="clock">25:00</div>
+            <div class="mode-label" id="modeLabel">Focus</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="notice" id="notice"></div>
+
+      <div class="subject-row">
+        <label for="subjectInput">Subject:</label>
+        <input id="subjectInput" type="text" list="subjectList" placeholder="e.g. C Programming" autocomplete="off">
+        <datalist id="subjectList">
+          <option value="C Programming"></option>
+          <option value="Math"></option>
+          <option value="Physics"></option>
+          <option value="English"></option>
+          <option value="Data Structures"></option>
+          <option value="Web Development"></option>
+        </datalist>
+      </div>
+
+      <div class="controls">
+        <button class="btn btn-primary" id="startPauseBtn" type="button">▶ Start</button>
+        <button class="btn btn-ghost" id="resetBtn" type="button">↺ Reset</button>
+      </div>
+    </section>
+
+    <!-- TODAY + SUBJECTS -->
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <section class="card">
+        <h2>Today</h2>
+        <div class="stats">
+          <div class="stat">
+            <div class="num" id="todayMins">0</div>
+            <div class="lbl">minutes studied</div>
+          </div>
+          <div class="stat green">
+            <div class="num" id="todaySessions">0</div>
+            <div class="lbl">focus sessions</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Subject Totals <small>(all time)</small></h2>
+        <ul class="clean" id="subjectTotals"></ul>
+        <div class="empty" id="subjectEmpty">
+          <span class="big">📚</span>
+          No subjects yet. Finish a focus session and your subjects will show up here.
+        </div>
+      </section>
+    </div>
+
+    <!-- CHART -->
+    <section class="card span2">
+      <h2>Last 7 Days <small>— study minutes per day</small></h2>
+      <div class="chart" id="chart"></div>
+      <div class="empty" id="chartEmpty" style="display:none">
+        <span class="big">📈</span>
+        Nothing to chart yet — complete your first focus session today!
+      </div>
+    </section>
+
+    <!-- HISTORY -->
+    <section class="card span2">
+      <div class="row-between">
+        <h2 style="margin-bottom:0">Session History</h2>
+        <button class="btn btn-danger btn-small" id="clearBtn" type="button">Clear history</button>
+      </div>
+      <ul class="clean" id="historyList" style="margin-top:8px"></ul>
+      <div class="empty" id="historyEmpty">
+        <span class="big">🌱</span>
+        Your completed focus sessions will appear here. Pick a subject, press Start, and focus!
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="card span2">
+      <h2>Settings</h2>
+      <div class="settings-grid">
+        <div class="field">
+          <label for="focusInput">Focus (minutes)</label>
+          <input id="focusInput" type="number" min="1" max="180" value="25">
+        </div>
+        <div class="field">
+          <label for="breakInput">Break (minutes)</label>
+          <input id="breakInput" type="number" min="1" max="60" value="5">
+        </div>
+        <button class="btn btn-primary btn-small" id="saveSettingsBtn" type="button" style="min-width:auto;padding:10px 20px;font-size:.95rem">Save settings</button>
+      </div>
+      <p class="settings-note">New durations apply to the next session. Everything is saved in your browser (localStorage) — no account needed.</p>
+    </section>
+  </div>
+
+  <footer>Made for students • Study Timer by Nafiz Bin Azad</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var LS_SESSIONS = "studyTimerSessions";
+  var LS_SETTINGS = "studyTimerSettings";
+
+  // ---------- Settings ----------
+  function loadSettings(){
+    try{
+      var s = JSON.parse(localStorage.getItem(LS_SETTINGS));
+      if(s && s.focus >= 1 && s.break >= 1) return {focus: Math.round(s.focus), break: Math.round(s.break)};
+    }catch(e){}
+    return {focus: 25, break: 5};
+  }
+  var settings = loadSettings();
+
+  // ---------- Sessions ----------
+  function loadSessions(){
+    try{
+      var arr = JSON.parse(localStorage.getItem(LS_SESSIONS));
+      if(Array.isArray(arr)) return arr;
+    }catch(e){}
+    return [];
+  }
+  function saveSessions(){
+    localStorage.setItem(LS_SESSIONS, JSON.stringify(sessions));
+  }
+  var sessions = loadSessions(); // {subject, date:'YYYY-MM-DD', minutes, ts}
+
+  // ---------- Timer state ----------
+  var mode = "focus"; // 'focus' | 'break'
+  var totalSeconds = settings.focus * 60;
+  var remaining = totalSeconds;
+  var timerId = null;
+  var running = false;
+
+  // ---------- DOM ----------
+  var clockEl = document.getElementById("clock");
+  var modeLabel = document.getElementById("modeLabel");
+  var ringFg = document.getElementById("ringFg");
+  var noticeEl = document.getElementById("notice");
+  var startPauseBtn = document.getElementById("startPauseBtn");
+  var resetBtn = document.getElementById("resetBtn");
+  var tabFocus = document.getElementById("tabFocus");
+  var tabBreak = document.getElementById("tabBreak");
+  var subjectInput = document.getElementById("subjectInput");
+  var focusInput = document.getElementById("focusInput");
+  var breakInput = document.getElementById("breakInput");
+
+  var CIRC = 2 * Math.PI * 112;
+  ringFg.style.strokeDasharray = CIRC;
+  ringFg.style.strokeDashoffset = 0;
+
+  focusInput.value = settings.focus;
+  breakInput.value = settings.break;
+
+  function fmt(sec){
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return (m < 10 ? "0" + m : m) + ":" + (s < 10 ? "0" + s : s);
+  }
+  function todayStr(d){
+    d = d || new Date();
+    var m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + "-" + (m < 10 ? "0" + m : m) + "-" + (day < 10 ? "0" + day : day);
+  }
+
+  function renderTimer(){
+    clockEl.textContent = fmt(remaining);
+    modeLabel.textContent = mode === "focus" ? "Focus" : "Break";
+    var frac = totalSeconds > 0 ? remaining / totalSeconds : 0;
+    ringFg.style.strokeDashoffset = CIRC * (1 - frac);
+    ringFg.classList.toggle("break-mode", mode === "break");
+    tabFocus.className = mode === "focus" ? "active-focus" : "";
+    tabBreak.className = mode === "break" ? "active-break" : "";
+    startPauseBtn.classList.toggle("break-btn", mode === "break");
+    startPauseBtn.textContent = running ? "⏸ Pause" : "▶ Start";
+    document.title = fmt(remaining) + " • " + (mode === "focus" ? "Focus" : "Break") + " — Study Timer";
+  }
+
+  function setNotice(text, isBreak){
+    noticeEl.textContent = text || "";
+    noticeEl.classList.toggle("break-note", !!isBreak);
+  }
+
+  function setMode(newMode, keepNotice){
+    stopTimer();
+    mode = newMode;
+    totalSeconds = (mode === "focus" ? settings.focus : settings.break) * 60;
+    remaining = totalSeconds;
+    if(!keepNotice) setNotice("");
+    renderTimer();
+  }
+
+  // ---------- Sound (WebAudio beep) ----------
+  var audioCtx = null;
+  function beep(){
+    try{
+      if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if(audioCtx.state === "suspended") audioCtx.resume();
+      var times = [0, 0.28, 0.56];
+      times.forEach(function(off){
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, audioCtx.currentTime + off);
+        gain.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime + off + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + off + 0.22);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + off);
+        osc.stop(audioCtx.currentTime + off + 0.25);
+      });
+    }catch(e){ /* audio not available — stay silent */ }
+  }
+
+  // ---------- Timer control ----------
+  function startTimer(){
+    if(running) return;
+    running = true;
+    setNotice("");
+    timerId = setInterval(function(){
+      remaining--;
+      if(remaining <= 0){
+        remaining = 0;
+        renderTimer();
+        onSessionEnd();
+        return;
+      }
+      renderTimer();
+    }, 1000);
+    renderTimer();
+  }
+  function stopTimer(){
+    running = false;
+    if(timerId){ clearInterval(timerId); timerId = null; }
+  }
+  function pauseTimer(){
+    stopTimer();
+    renderTimer();
+  }
+
+  function onSessionEnd(){
+    stopTimer();
+    beep();
+    if(mode === "focus"){
+      var subject = subjectInput.value.trim() || "General";
+      sessions.push({
+        subject: subject,
+        date: todayStr(),
+        minutes: settings.focus,
+        ts: Date.now()
+      });
+      saveSessions();
+      renderStats();
+      setMode("break", true);
+      setNotice("🎉 Focus session done — " + settings.focus + " min of " + subject + " logged! Time for a " + settings.break + "-minute break.", true);
+    } else {
+      setMode("focus", true);
+      setNotice("☕ Break over! Ready for another focus session?", false);
+    }
+    renderTimer();
+  }
+
+  startPauseBtn.addEventListener("click", function(){
+    if(running) pauseTimer(); else startTimer();
+  });
+  resetBtn.addEventListener("click", function(){
+    setMode(mode);
+  });
+  tabFocus.addEventListener("click", function(){ setMode("focus"); });
+  tabBreak.addEventListener("click", function(){ setMode("break"); });
+
+  // ---------- Settings ----------
+  document.getElementById("saveSettingsBtn").addEventListener("click", function(){
+    var f = parseInt(focusInput.value, 10);
+    var b = parseInt(breakInput.value, 10);
+    if(!(f >= 1 && f <= 180)) f = 25;
+    if(!(b >= 1 && b <= 60)) b = 5;
+    settings = {focus: f, break: b};
+    focusInput.value = f; breakInput.value = b;
+    localStorage.setItem(LS_SETTINGS, JSON.stringify(settings));
+    setMode(mode);
+    setNotice("✅ Settings saved — Focus " + f + " min, Break " + b + " min.", mode === "break");
+  });
+
+  // ---------- Stats / chart / lists ----------
+  function renderStats(){
+    var t = todayStr();
+    var today = sessions.filter(function(s){ return s.date === t; });
+    var todayMins = today.reduce(function(a, s){ return a + s.minutes; }, 0);
+    document.getElementById("todayMins").textContent = todayMins;
+    document.getElementById("todaySessions").textContent = today.length;
+
+    renderChart();
+    renderSubjects();
+    renderHistory();
+  }
+
+  function renderChart(){
+    var chart = document.getElementById("chart");
+    var empty = document.getElementById("chartEmpty");
+    chart.innerHTML = "";
+    var days = [];
+    var dayNames = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+    for(var i = 6; i >= 0; i--){
+      var d = new Date();
+      d.setDate(d.getDate() - i);
+      var ds = todayStr(d);
+      var mins = sessions.filter(function(s){ return s.date === ds; })
+                         .reduce(function(a, s){ return a + s.minutes; }, 0);
+      days.push({label: dayNames[d.getDay()], mins: mins, isToday: i === 0});
+    }
+    var max = Math.max.apply(null, days.map(function(d){ return d.mins; }));
+    var anyData = max > 0;
+    empty.style.display = anyData ? "none" : "block";
+    chart.style.display = anyData ? "flex" : "none";
+    days.forEach(function(d){
+      var col = document.createElement("div");
+      col.className = "bar-col";
+      var val = document.createElement("div");
+      val.className = "bar-val";
+      val.textContent = d.mins > 0 ? d.mins + "m" : "";
+      var bar = document.createElement("div");
+      bar.className = "bar" + (d.isToday ? " today" : "");
+      bar.style.height = anyData ? Math.max(3, Math.round((d.mins / max) * 105)) + "px" : "3px";
+      bar.title = d.mins + " minutes";
+      var lbl = document.createElement("div");
+      lbl.className = "bar-day";
+      lbl.textContent = d.isToday ? "Today" : d.label;
+      col.appendChild(val); col.appendChild(bar); col.appendChild(lbl);
+      chart.appendChild(col);
+    });
+  }
+
+  function renderSubjects(){
+    var totals = {};
+    sessions.forEach(function(s){
+      totals[s.subject] = (totals[s.subject] || 0) + s.minutes;
+    });
+    var names = Object.keys(totals).sort(function(a, b){ return totals[b] - totals[a]; });
+    var list = document.getElementById("subjectTotals");
+    var empty = document.getElementById("subjectEmpty");
+    list.innerHTML = "";
+    empty.style.display = names.length ? "none" : "block";
+    names.forEach(function(n){
+      var li = document.createElement("li");
+      var left = document.createElement("span");
+      left.className = "sub-name"; left.textContent = n;
+      var right = document.createElement("span");
+      right.className = "mins"; right.textContent = totals[n] + " min";
+      li.appendChild(left); li.appendChild(right);
+      list.appendChild(li);
+    });
+    // keep datalist fresh with previously used subjects
+    var dl = document.getElementById("subjectList");
+    names.forEach(function(n){
+      var exists = false;
+      for(var i = 0; i < dl.options.length; i++){ if(dl.options[i].value === n) exists = true; }
+      if(!exists){
+        var opt = document.createElement("option");
+        opt.value = n;
+        dl.appendChild(opt);
+      }
+    });
+  }
+
+  function renderHistory(){
+    var list = document.getElementById("historyList");
+    var empty = document.getElementById("historyEmpty");
+    list.innerHTML = "";
+    var sorted = sessions.slice().sort(function(a, b){ return b.ts - a.ts; });
+    empty.style.display = sorted.length ? "none" : "block";
+    sorted.slice(0, 30).forEach(function(s){
+      var li = document.createElement("li");
+      var left = document.createElement("span");
+      var name = document.createElement("span");
+      name.className = "sub-name"; name.textContent = s.subject;
+      var meta = document.createElement("span");
+      meta.className = "hist-meta";
+      var d = new Date(s.ts);
+      meta.textContent = " — " + s.date + (isNaN(d.getTime()) ? "" : ", " + d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}));
+      left.appendChild(name); left.appendChild(meta);
+      var right = document.createElement("span");
+      right.className = "mins"; right.textContent = s.minutes + " min";
+      li.appendChild(left); li.appendChild(right);
+      list.appendChild(li);
+    });
+  }
+
+  document.getElementById("clearBtn").addEventListener("click", function(){
+    if(!sessions.length) return;
+    if(confirm("Clear all study history? This cannot be undone.")){
+      sessions = [];
+      saveSessions();
+      renderStats();
+      setNotice("History cleared. Fresh start! 🌱", false);
+    }
+  });
+
+  // ---------- Init ----------
+  renderTimer();
+  renderStats();
+})();
+</script>
+</body>
+</html>
